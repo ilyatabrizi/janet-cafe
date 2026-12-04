@@ -153,6 +153,109 @@ modal.onclick = (e) => {
       modal.close();
   }
 };
+const ids = products.map((_, i) => i);
+const signature =
+  document.querySelector(".signature")?.outerHTML ?? "Powered by Alpha Agency";
+const guest = () => esc(db.name) || t("مهمان ژانت", "Janet guest");
+const usual = () => db.usual ?? db.orders[0]?.items[0].i ?? db.likes[0] ?? 0;
+const pref = (i) => (i === 5 ? db.cream : db.ice) ?? 0;
+const browse = () =>
+  btn(t("دیدن منو", "Explore menu") + arrow(), "cat=0;go(1)", "outline");
+function club() {
+  const stamps = done() % 5;
+  return `<div class="pass"><div class="row"><small>JANET CLUB</small>${I("gift")}</div>
+ <h3>${credit() ? t("هدیه‌ات آماده‌ست", "Your reward is ready") : t(n(5 - stamps) + " مهر تا هدیه", n(5 - stamps) + " stamps to go")}</h3>
+ <div class="seals">${ids
+   .slice(0, 5)
+   .map(
+     (j) =>
+       `<b class="${j < stamps ? "ink" : ""}">${j < stamps ? '<img src="assets/logo.png" alt="✓">' : j === 4 ? I("gift") : n(j + 1)}</b>`,
+   )
+   .join("")}</div>
+ <div>${credit() ? t("۵۰٬۰۰۰ تومان تخفیف خودکار در سبد", "50,000 toman off automatically at checkout") : t("هر ۵ دریافت حضوری، ۵۰٬۰۰۰ تومان تخفیف", "Collect 5 pickups for 50,000 toman off")}</div></div>`;
+}
+function quick() {
+  const i = usual();
+  return `<div class="quick" style="background:${products[i][5]}">${picture(i)}<div><small>${db.usual != null ? t("نوشیدنی همیشگی", "YOUR USUAL") : t("پیشنهاد ژانت", "JANET’S PICK")}</small><h3>${nameOf(i)}</h3><p>${option(i, pref(i))} · ${money(price(i))}</p>${btn(I("plus") + t("افزودن به سبد", "Add to bag"), "quickAdd(" + i + ")", "black")}</div></div>`;
+}
+function quickAdd(i) {
+  merge({ i, v: pref(i), qty: 1 });
+  save();
+  go(4);
+}
+function selectField(id, label, values, selected) {
+  return `<label>${label}<select id="${id}">${values.map((v, i) => `<option value="${i}" ${i === selected ? "selected" : ""}>${v}</option>`).join("")}</select></label>`;
+}
+function editProfile() {
+  show(`<h2>${t("سلیقهٔ من", "My preferences")}</h2><form class="prefs" onsubmit="event.preventDefault();savePrefs()">${field()}${selectField("usual", t("نوشیدنی همیشگی", "Usual drink"), ids.map(nameOf), usual())}
+ ${selectField(
+   "ice",
+   t("نوشیدنی‌های سرد", "Cold drinks"),
+   [0, 1, 2].map((v) => option(0, v)),
+   pref(0),
+ )}
+ ${selectField(
+   "cream",
+   nameOf(5),
+   [0, 1].map((v) => option(5, v)),
+   pref(5),
+ )}
+ <button class="black wide">${t("ذخیره", "Save preferences")}</button></form><p>${t("فقط در این مرورگر ذخیره می‌شود.", "Saved in this browser only.")}</p>`);
+}
+function savePrefs() {
+  if (!rename()) return;
+  for (const k of ["usual", "ice", "cream"]) db[k] = +$("#" + k).value;
+  save();
+  modal.close();
+  render();
+}
+function profile() {
+  const active = db.orders.filter((o) => o.step < 3);
+  return `<div class="workspace"><div class="identity"><div class="avatar">${picture(usual())}</div><div class="grow"><h2>${guest()}</h2><span>${n(done())} ${t("دریافت", "pickups")} · ${n(db.likes.length)} ${t("علاقه‌مندی", "favorites")}</span></div>${btn(t("ویرایش", "Edit"), "editProfile()", "outline")}</div>
+ ${active.length ? historyList(active) : ""}
+ <div class="duo">${club()}<div class="favoriteDrink">${quick()}${btn((db.usual == null ? t("انتخاب نوشیدنی همیشگی", "Set your usual drink") : t("تغییر نوشیدنی و تنظیمات", "Change drink & preferences")) + arrow(), "editProfile()", "wide")}</div></div>
+ <div class="row section"><h3>${db.likes.length ? t("علاقه‌مندی‌ها", "Favorites") : t("اولین علاقه‌مندی‌ات", "Pick your first favorite")}</h3>${btn(title(1) + arrow(), "cat=0;go(1)")}</div>
+ ${grid(db.likes.length ? db.likes : [3, 1, 5, 2])}
+ ${done() ? "<h3>" + t("سفارش‌های قبلی", "Previous pickups") + "</h3>" + historyList(db.orders.filter((o) => o.step === 3)) : ""}
+ <div class="chips">${btn(I("download") + t("نصب ژانت", "Install Janet"), "install()", "outline")}${btn(I("map-pin") + loc(), "visit()", "outline")}</div></div>`;
+}
+function historyList(orders, staff = false) {
+  return orders
+    .map(
+      (
+        o,
+      ) => `<div class="ticket"><div class="row"><b>#${n(o.id)} · ${esc(o.name)}</b><span class="badge s${o.step}">${status(o.step)}</span></div>
+ <div class="line">${picture(o.items[0].i)}<div class="grow">${o.items.map((a) => n(a.qty) + " × " + nameOf(a.i)).join("، ")}<p>${new Date(o.date).toLocaleDateString(db.lang)} · ${money(total(o))}</p></div></div>
+ <div class="row">${btn(I("receipt-text") + t("جزئیات", "Details"), "track(" + o.id + ")")}${staff && o.step < 3 ? btn(status(o.step + 1) + arrow(), "advance(" + o.id + ")", "black") : !staff && o.step === 3 ? btn(t("سفارش دوباره", "Order again"), "repeat(" + o.id + ")", "outline") : ""}</div></div>`,
+    )
+    .join("");
+}
+function menu() {
+  return `<div class="menuhead"><small>JANET CAFÉ BISTRO</small><h2>${t("منوی ژانت", "The menu")}</h2>${btn(I("map-pin") + t("دریافت حضوری · ", "Pickup · ") + loc(), "visit()")}</div>
+ <div class="chips filters">${[t("همه", "All"), t("سرد", "Iced"), t("گرم", "Hot"), t("موچی", "Mochi"), I("heart") + '<span class="sr">' + t("علاقه‌مندی", "Favorites") + "</span>"].map((s, i) => btn(s, "cat=" + i + ";render()", cat === i ? "black" : "")).join("")}</div>
+ ${cat === 3 ? `<div class="empty"><h3>${t("موچی در کافه", "Mochi at the café")}</h3><p>${t("طعم‌های روز را از ژانت بپرسید.", "Ask Janet about today’s flavors.")}</p>${btn(loc() + arrow(), "visit()", "black")}</div>` : cat === 4 && !db.likes.length ? "<p>" + t("برای ذخیرهٔ نوشیدنی قلب را بزنید.", "Tap the heart on a drink to save it.") + "</p>" + browse() : grid([ids, ids.slice(0, 5), [5], [], db.likes][cat])}`;
+}
+function bag() {
+  return `<div class="workspace"><div class="row"><h2>${t("سبد سفارش", "Your bag")} <sup>${n(count(db.bag))}</sup></h2>${btn(title(1) + arrow(), "cat=0;go(1)")}</div>
+ ${!db.bag.length ? `<div class="duo"><div class="empty">${I("shopping-bag")}<h3>${t("سبدت خالیه", "Your bag is empty")}</h3>${browse()}</div>${quick()}</div>${historyList(db.orders.filter((o) => o.step < 3))}` : `<div class="duo checkout"><div>${lines(db.bag, true)}</div><form class="receipt" onsubmit="event.preventDefault();checkout()"><b>${I("map-pin")} ${t("دریافت حضوری", "Pickup")} · ${loc()}</b>${field()}${credit() > 0 ? "<p>" + t("هدیهٔ باشگاه", "Club reward") + " − " + money(50) + "</p>" : ""}<h3 class="row">${t("مجموع", "Total")} <b>${money(sum(db.bag) - (credit() > 0 ? 50 : 0))}</b></h3><button class="black wide">${t("ثبت سفارش نمایشی", "Place demo order")}</button><p>${demo()}</p></form></div>`}</div>`;
+}
+let queue = 0;
+function crm() {
+  const active = db.orders.filter((o) => o.step < 3),
+    orders = queue ? db.orders.filter((o) => o.step === 3) : active;
+  return `<div class="workspace"><h2>${t("مدیریت ژانت", "Janet CRM")}</h2><p>${t("دموی محلی بدون ورود · فقط اطلاعات آزمایشی", "Local demo without sign-in · Fictional data only")}</p>
+ <div class="stats">${[
+   [t("در صف", "In queue"), n(active.length)],
+   [t("تحویل شده", "Collected"), n(done())],
+   [t("فروش تحویل‌شده", "Collected sales"), money(guests()[0]?.[2] || 0)],
+ ]
+   .map(([k, v]) => `<div>${k}<strong>${v}</strong></div>`)
+   .join("")}</div>
+ <div class="duo checkout"><div><h3>${t("سفارش‌ها", "Orders")}</h3><div class="chips filters">${[t("فعال", "Active"), t("تحویل شده", "Collected")].map((v, j) => btn(v, "queue=" + j + ";render()", queue === j ? "black" : "")).join("")}</div>
+ ${orders.length ? historyList(orders, true) : '<div class="empty">' + I("receipt-text") + "<p>" + t("سفارشی در این بخش نیست.", "No orders in this view.") + "</p>" + btn(t("ساخت سفارش آزمایشی", "Create demo order") + arrow(), "cat=0;go(1)", "outline") + "</div>"}</div>
+ <div><h3>${t("مشتریان", "Customers")}</h3><input type="search" placeholder="${t("جستجوی نام", "Search by name")}" oninput="$('#customers').innerHTML=customers(this.value)"><div id="customers">${customers()}</div></div></div></div>`;
+}
+
 function render() {
   document.documentElement.lang = db.lang;
   document.documentElement.dir = t("rtl", "ltr");
@@ -160,7 +263,7 @@ function render() {
     `<a class="brand" href="#home" dir="ltr"><img src="assets/logo.png" alt="">JANET</a><div class="tools">${btn(I("map-pin") + "<span>" + loc() + "</span>", "visit()", "location")}${btn(t("EN", "فا"), "db.lang=t('en','fa');save();render()", "lang")}${icon("user-round", title(2), "go(2)")}${btn(I("shopping-bag") + " " + n(count(db.bag)), "go(4)", "bagbtn")}</div>`;
   $("main").innerHTML = [home, menu, profile, crm, bag][page()]();
   $("footer").innerHTML =
-    `<div class="row">${btn(I("map-pin") + loc(), "visit()")}${btn(I(glyphs[3]) + t("مدیریت کافه", "Café CRM"), "go(3)")}</div><p>${demo()}</p>`;
+    `<div class="row">${btn(I("map-pin") + loc(), "visit()")}${btn(I(glyphs[3]) + t("مدیریت کافه", "Café CRM"), "go(3)")}</div><p>${demo()}</p>${signature}`;
   island();
 }
 function island() {
@@ -216,7 +319,8 @@ document.addEventListener("touchend", (e) => {
 function home() {
   return (
     hero() +
-    `<div class="row section"><h2>${t("منتخب ژانت", "Janet’s picks")}</h2>${btn(t("منوی کامل", "Full menu") + arrow(), "cat=0;go(1)")}</div>${grid([3, 1, 5, 0])}${club()}`
+    `<div class="shortcuts">${btn(I("cup-soda") + t("سفارش بیرون‌بر", "Pickup menu"), "cat=0;go(1)")}${db.usual == null ? btn(I("gift") + t("باشگاه ژانت", "Janet Club"), "go(2)") : btn(I("plus") + t("همیشگی من", "Add my usual"), "quickAdd(usual())")}</div>` +
+    `<div class="row section"><h2>${t("منتخب ژانت", "Janet’s picks")}</h2>${btn(t("منوی کامل", "Full menu") + arrow(), "cat=0;go(1)")}</div>${grid([3, 1, 5, 0])}<div class="duo homeclub">${btn(club(), "go(2)", "passlink")}${quick()}</div>`
   );
 }
 function heart(i) {
@@ -233,7 +337,7 @@ function like(i, el) {
     : [...db.likes, i];
   save();
   el.outerHTML = heart(i);
-  if (page() === 2) render();
+  if (page() === 2 || (page() === 1 && cat === 4)) render();
 }
 function picture(i, detail = false) {
   return `<div class="photo p${i}" style="background:${products[i][5]}"><img alt="" src="assets/${detail && i === 5 ? "hot" : i}.webp"></div>`;
@@ -250,9 +354,7 @@ function grid(ids) {
     "</div>"
   );
 }
-function menu() {
-  return `<h2>${t("سفارش آنلاین", "Order online")}</h2><p>${demo()}</p><div class="chips">${[t("همه", "All"), t("آیس کافی", "Iced coffee"), t("گرم", "Hot"), t("موچی", "Mochi")].map((s, i) => btn(s, "cat=" + i + ";render()", cat === i ? "black" : "outline")).join("")}</div>${cat === 3 ? "<h3>" + t("موچی در کافه", "Mochi at the café") + "</h3><p>" + t("طعم‌های روز را از ژانت بپرسید.", "Ask Janet about today’s flavors.") + "</p>" + btn(loc() + arrow(), "visit()", "outline") : grid([[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4], [5]][cat])}`;
-}
+
 const option = (i, v) =>
   i === 5
     ? t(["با خامه", "بدون خامه"][v], ["With cream", "No cream"][v])
@@ -262,7 +364,7 @@ const option = (i, v) =>
       );
 function product(i) {
   show(
-    `${picture(i, true)}<h2>${nameOf(i)}</h2><p>${desc(i)}</p><div class="chips">${(i === 5 ? [0, 1] : [0, 1, 2]).map((v) => `<label><input type="radio" name="opt" value="${v}" ${v ? "" : "checked"}>${option(i, v)}</label>`).join("")}</div>${btn(t("افزودن به سبد", "Add to bag") + " · " + money(price(i)), "add(" + i + ")", "wide black")}<p>${demo()}</p>`,
+    `${picture(i, true)}<h2>${nameOf(i)}</h2><p>${desc(i)}</p><div class="chips">${(i === 5 ? [0, 1] : [0, 1, 2]).map((v) => `<label><input type="radio" name="opt" value="${v}" ${v === pref(i) ? "checked" : ""}>${option(i, v)}</label>`).join("")}</div>${btn(t("افزودن به سبد", "Add to bag") + " · " + money(price(i)), "add(" + i + ")", "wide black")}<p>${demo()}</p>`,
   );
 }
 function merge({ i, v, qty }) {
@@ -288,20 +390,15 @@ function lines(items, edit = false) {
     .join("");
 }
 function change(j, d) {
+  const nickname = $("#nickname").value;
   if (!(db.bag[j].qty += d)) db.bag.splice(j, 1);
   save();
   render();
+  if ($("#nickname")) $("#nickname").value = nickname;
 }
 const field = () =>
   `<label>${t("نام مستعار", "Nickname")}<input id="nickname" maxlength="32" required value="${esc(db.name)}"></label>`;
-function bag() {
-  return wrap(
-    `<h2>${t("سبد سفارش", "Your bag")}</h2>` +
-      (!db.bag.length
-        ? `<p>${t("سبد شما خالی است.", "Your bag is empty.")}</p>${btn(title(1) + arrow(), "cat=0;go(1)", "black")}`
-        : `${lines(db.bag, true)}<h3>${t("دریافت حضوری", "Pickup")} · ${loc()}</h3><form onsubmit="event.preventDefault();checkout()">${field()}${credit() > 0 ? "<p>" + t("هدیهٔ باشگاه", "Club reward") + " − " + money(50) + "</p>" : ""}<h3 class="row">${t("مجموع", "Total")} <b>${money(sum(db.bag) - (credit() > 0 ? 50 : 0))}</b></h3><p>${demo()}</p><button class="black wide">${t("ثبت سفارش نمایشی", "Place demo order")}</button></form>`),
-  );
-}
+
 function rename() {
   let value = $("#nickname").value.trim();
   if (!value) {
@@ -347,24 +444,7 @@ function advance(id) {
   save();
   render();
 }
-function club() {
-  return `<div class="club"><div><small>JANET CLUB</small><h3>${t("هر ۵ سفارش، یک هدیه", "Five pickups, one reward")}</h3><div>${t("۵۰٬۰۰۰ تومان تخفیف خودکار در سفارش بعدی", "50,000 toman off your next order automatically")}</div></div><div><div class="stamps">${Array.from({ length: 5 }, (_, j) => `<b class="${j < done() % 5 ? "filled" : ""}">${I(j === 4 ? "gift" : "cup-soda")}</b>`).join("")}</div>${n(done() % 5)} / ${n(5)} · ${n(credit())} ${t("هدیهٔ آماده", "rewards available")}</div></div>`;
-}
-function historyList(orders, staff = false) {
-  return (
-    orders
-      .map(
-        (o) =>
-          `<div class="line"><div class="grow"><strong>#${n(o.id)} · ${esc(o.name)}</strong><p>${new Date(o.date).toLocaleDateString(db.lang)} · ${money(total(o))}</p>${status(o.step)}</div>${staff && o.step < 3 ? btn(status(o.step + 1), "advance(" + o.id + ")", "outline") : ""}${icon("receipt-text", t("جزئیات", "Details"), "track(" + o.id + ")")}</div>`,
-      )
-      .join("") || "<p>" + t("هنوز سفارشی ثبت نشده.", "No orders yet.") + "</p>"
-  );
-}
-function profile() {
-  return wrap(
-    `<div class="row"><h2>${title(2)}</h2>${btn(I("download") + t("نصب", "Install"), "install()")}</div><p>${t("یک پروفایل محلی برای این مرورگر", "One local profile for this browser")}</p><form class="line" onsubmit="event.preventDefault();if(rename())toast(t('ذخیره شد','Saved'))">${field()}<button class="outline">${t("ذخیره", "Save")}</button></form>${club()}<h3>${t("سفارش‌های من", "My orders")}</h3>${historyList(db.orders)}<h3>${t("علاقه‌مندی‌ها", "Favorites")}</h3>${db.likes.length ? grid(db.likes) : "<p>" + t("قلب کنار نوشیدنی را بزنید.", "Tap a heart to save a drink.") + "</p>"}`,
-  );
-}
+
 const guests = () => [
   ...(db.name
     ? [
@@ -401,11 +481,7 @@ function customer(j) {
     `<h2>${esc(g[0])}</h2><p>${n(g[1])} ${t("دریافت", "pickups")} · ${money(g[2])}</p><label>${t("یادداشت نمونه", "Sample note")}<textarea id="note" maxlength="250">${esc(db.notes[j] || "")}</textarea></label>${btn(t("ذخیره", "Save"), "db.notes[" + j + "]=$('#note').value;save();modal.close()", "wide black")}${j ? "" : historyList(db.orders)}`,
   );
 }
-function crm() {
-  return wrap(
-    `<h2>${t("مدیریت ژانت", "Janet CRM")}</h2><p>${t("دموی محلی، بدون ورود. فقط اطلاعات آزمایشی وارد کنید.", "Local demo without sign-in. Use fictional data only.")}</p><h3>${t("سفارش‌های این مرورگر", "Orders in this browser")} · ${n(db.orders.length)}</h3>${historyList(db.orders, true)}${btn(t("ساخت سفارش آزمایشی", "Create a demo order") + arrow(), "cat=0;go(1)", "outline")}<h3>${t("مشتریان", "Customers")}</h3><input type="search" placeholder="${t("جستجوی نام", "Search by name")}" oninput="$('#customers').innerHTML=customers(this.value)"><div id="customers">${customers()}</div>`,
-  );
-}
+
 function visit() {
   show(
     `<h2>${t("کافه بیسترو ژانت", "Janet Café Bistro")}</h2><h3>${loc()}</h3><p>${t("موچی و بابل‌تی", "Mochi & bubble tea")} · Fresh & soft</p><a class="line" href="https://www.instagram.com/janetcafe.ir/" target="_blank" rel="noopener" dir="ltr">@janetcafe.ir ${I("arrow-up-right")}</a><a class="line" href="https://zil.ink/janetcafebistro" target="_blank" rel="noopener">${t("لینک‌های کافه", "Café links")} ${I("arrow-up-right")}</a>`,

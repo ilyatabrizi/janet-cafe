@@ -1,4 +1,4 @@
-const cacheName = "janet-v1";
+const cacheName = "janet-v2";
 const files = [
   "./",
   "index.html",
@@ -8,6 +8,7 @@ const files = [
   "manifest.webmanifest",
   ...[
     "logo.png",
+    "alpha.png",
     "192.png",
     "512.png",
     "180.png",
@@ -31,7 +32,15 @@ const files = [
   ].map((x) => "assets/" + x),
 ];
 self.addEventListener("install", (e) =>
-  e.waitUntil(caches.open(cacheName).then((c) => c.addAll(files))),
+  e.waitUntil(
+    caches
+      .open(cacheName)
+      .then((c) =>
+        c
+          .addAll(files.map((f) => new Request(f, { cache: "reload" })))
+          .then(() => self.skipWaiting()),
+      ),
+  ),
 );
 self.addEventListener("activate", (e) =>
   e.waitUntil(
